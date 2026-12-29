@@ -291,15 +291,15 @@ function kraftEditor(p,u){
 const LG=['Brust','Rücken','Beine','Schultern','Arme','Rumpf'];
 // [Name, Gruppe, c=Grundübung i=Isolation, Ausstattung 0=Körper 1=Kurzhanteln 2=Studio]
 const LIB=[['Bankdrücken','Brust','c',2],['Kurzhantel-Bankdrücken','Brust','c',1],['Liegestütze','Brust','c',0],['Assisted Dips','Brust','c',2],['Kurzhantel-Flys','Brust','i',1],['Butterfly','Brust','i',2],
-['Latzug','Rücken','c',2],['Rudern vorgebeugt','Rücken','c',2],['Kurzhantelrudern','Rücken','c',1],['Klimmzüge','Rücken','c',0],['Rudern am Tisch','Rücken','c',0],['Rückenstrecken','Rücken','i',0],
-['Kniebeuge','Beine','c',2],['Belt Squats','Beine','c',2],['Goblet Squats','Beine','c',1],['Kreuzheben','Beine','c',2],['Rumänisches Kreuzheben','Beine','c',1],['Ausfallschritte','Beine','c',0],['Hip Thrust','Beine','c',0],['Wadenheben','Beine','i',0],
+['Latzug','Rücken','c',2],['Rudern vorgebeugt','Rücken','c',2],['Kurzhantelrudern','Rücken','c',1],['Klimmzüge','Rücken','c',0],['Rückenstrecken','Rücken','i',0],
+['Kniebeuge','Beine','c',2],['Belt Squats','Beine','c',2],['Kreuzheben','Beine','c',2],['Rumänisches Kreuzheben','Beine','c',1],['Ausfallschritte','Beine','c',0],['Hip Thrust','Beine','c',0],['Wadenheben','Beine','i',0],
 ['Schulterdrücken','Schultern','c',1],['Seitheben','Schultern','i',1],['Face Pulls','Schultern','i',2],['Pike-Liegestütze','Schultern','c',0],
-['Preacher Curls','Arme','i',2],['Kurzhantel-Curls','Arme','i',1],['Trizepsdrücken Seil','Arme','i',2],['Trizepsdips an der Bank','Arme','i',0],
+['Preacher Curls','Arme','i',2],['Kurzhantel-Curls','Arme','i',1],['Trizepsstrecken Seil','Arme','i',2],
 ['Plank (Sek.)','Rumpf','i',0],['Beinheben','Rumpf','i',0],['Cable Crunch','Rumpf','i',2],['Pallof Press','Rumpf','i',2]];
-const CFG=()=>({name:'Test',goal:'muskel',level:'fort',equip:'studio',groups:LG.slice(0,5),focusG:'',off:[],own:[],ex:5,dur:45,maxSets:14,pair:['',''],maxSq:2,end:'watt',superset:false,warm:true,hints:true,track:true,seed:0});
-const PRESET={flo:{goal:'muskel',level:'pro',groups:['Brust','Rücken','Beine','Schultern','Arme'],focusG:'Brust',off:[],ex:6,dur:60,maxSets:14,pair:['',''],maxSq:2,end:'watt'},
- doreen:{goal:'muskel',level:'fort',groups:['Brust','Rücken','Beine'],focusG:'',off:LIB.map(x=>x[0]).filter(n=>!['Bankdrücken','Belt Squats','Rudern vorgebeugt','Latzug','Rückenstrecken','Kreuzheben'].includes(n)),ex:3,dur:45,maxSets:10,pair:['Belt Squats','Rudern vorgebeugt'],maxSq:2,end:'hf'},
- home:{goal:'aus',level:'neu',equip:'home',groups:['Brust','Rücken','Beine','Rumpf'],focusG:'Rumpf',off:[],ex:4,dur:30,maxSets:10,pair:['',''],end:'hf',superset:true}};
+const CFG=()=>({name:'Test',goal:'muskel',level:'fort',equip:'studio',groups:LG.slice(0,5),focusG:'',on:[],own:[],ex:5,dur:45,maxSets:14,pair:['',''],maxSq:2,end:'watt',superset:false,warm:true,hints:true,track:true,seed:0});
+const PRESET={flo:{goal:'muskel',level:'pro',groups:['Brust','Rücken','Beine','Schultern','Arme'],focusG:'Brust',on:['Bankdrücken','Kurzhantel-Bankdrücken','Assisted Dips','Kurzhantel-Flys','Latzug','Rudern vorgebeugt','Kniebeuge','Belt Squats','Rückenstrecken','Kreuzheben','Schulterdrücken','Seitheben','Preacher Curls','Trizepsstrecken Seil'],ex:6,dur:60,maxSets:14,pair:['',''],maxSq:2,end:'watt'},
+ doreen:{goal:'muskel',level:'fort',groups:['Brust','Rücken','Beine'],focusG:'',on:['Bankdrücken','Belt Squats','Rudern vorgebeugt','Latzug','Rückenstrecken','Kreuzheben'],ex:3,dur:45,maxSets:10,pair:['Belt Squats','Rudern vorgebeugt'],maxSq:2,end:'hf'},
+ home:{goal:'aus',level:'neu',equip:'home',groups:['Brust','Rücken','Beine','Rumpf'],focusG:'Rumpf',on:['Kurzhantel-Bankdrücken','Liegestütze','Kurzhantelrudern','Klimmzüge','Rumänisches Kreuzheben','Ausfallschritte','Plank (Sek.)','Beinheben'],ex:4,dur:30,maxSets:10,pair:['',''],end:'hf'}};
 const SCHEME={kraft:{c:[3,4,6,180],i:[2,6,10,120]},muskel:{c:[3,6,10,120],i:[2,10,15,75]},aus:{c:[2,10,15,60],i:[2,12,20,45]}};
 const lab=()=>S.p[2];
 const exInfo=n=>LIB.find(x=>x[0]===n)||(()=>{const o=lab().cfg.own.find(x=>x[0]===n);return o?[o[0],o[1],'i',0]:null})();
@@ -310,14 +310,14 @@ function labMinutes(l){const c=lab().cfg;return Math.round((c.warm?8:3)+l.reduce
 let genKey='',genVal=null;
 function genUnits(p){
  const c=p.cfg,key=JSON.stringify(c);if(key===genKey)return genVal;
- const pool=libPool(c).filter(x=>!c.off.includes(x[0])),used={},gused={};let sqUnits=0;
+ const pool=libPool(c).filter(x=>c.on.includes(x[0])),used={},gused={};let sqUnits=0;
  const units=[0,1,2].map(u=>{const out=[];let hasSq=false;
   const ok=x=>!out.includes(x)&&!(isSq(x[0])&&(hasSq||sqUnits>=c.maxSq));
   const add=x=>{out.push(x);used[x[0]]=(used[x[0]]||0)+1;gused[x[1]]=(gused[x[1]]||0)+1;if(isSq(x[0]))hasSq=true};
   while(out.length<c.ex){
    const n=g=>out.filter(x=>x[1]===g).length-(g===c.focusG?1:0);
    const gs=[...c.groups].sort((a,b)=>n(a)-n(b)||(gused[a]||0)-(gused[b]||0)||((c.groups.indexOf(a)-u+9)%9)-((c.groups.indexOf(b)-u+9)%9));
-   let x;for(const g of gs){const l=pool.filter(e=>e[1]===g&&ok(e));if(l.length){const rank=e=>(used[e[0]]||0)*100+(e[2]==='c'?0:50)+(c.equip==='studio'&&/liegestütz|am tisch|an der bank|goblet/i.test(e[0])?130:0)+((pool.indexOf(e)+c.seed*7+u*3)%11);x=l.sort((a,b)=>rank(a)-rank(b))[0];break}}
+   let x;for(const g of gs){const l=pool.filter(e=>e[1]===g&&ok(e));if(l.length){const rank=e=>(used[e[0]]||0)*100+(e[2]==='c'?0:50)+(c.equip==='studio'&&/liegestütz/i.test(e[0])?130:0)+((pool.indexOf(e)+c.seed*7+u*3)%11);x=l.sort((a,b)=>rank(a)-rank(b))[0];break}}
    if(!x)break;add(x);
    const i=c.pair.indexOf(x[0]);if(i>=0&&out.length<c.ex){const q=pool.find(e=>e[0]===c.pair[1-i]&&ok(e));if(q)add(q)}
   }
@@ -334,6 +334,7 @@ function labGlue(l){const[a,b]=lab().cfg.pair,i=l.findIndex(x=>x[0]===a),j=l.fin
 function labTable(l,s,d){
  const c=lab().cfg;let nr=0;const tag={};
  if(c.superset)for(let k=0;k<l.length-1;k++)if(exInfo(l[k][0])?.[2]==='i'&&exInfo(l[k+1][0])?.[2]==='i'){nr++;tag[k]='S'+nr+'a ';tag[k+1]='S'+nr+'b ';k++}
+ if(!l.length)return'<p class="hint warn">Noch keine Übung gewählt – unter „Athlet einrichten“ auswählen.</p>';
  const done=s.sets||{},total=l.reduce((t,x)=>t+x[1],0),got=l.reduce((t,x)=>t+Math.min(x[1],done[x[0]]||0),0);
  return`${c.warm?'<p class="hint">Aufwärmen: 5 min locker, dann 2 leichte Sätze der ersten Übung.</p>':''}<table class="kt"><tr><th>Übung</th><th>Sätze</th><th>Wdh.</th></tr>${l.map((x,k)=>`<tr><td>${tag[k]?`<small>${tag[k]}</small>`:''}${esc(x[0])}${c.track?`<div class="dots">${Array.from({length:x[1]},(_,n)=>`<button data-set="${d}" data-x="${k}" data-n="${n}" aria-pressed="${n<(done[x[0]]||0)}" aria-label="${esc(x[0])} Satz ${n+1}">${n+1}</button>`).join('')}</div>`:''}</td><td>${x[1]}</td><td>${kReps(x)}</td></tr>`).join('')}</table>
  <p class="hint">Etwa ${labMinutes(l)} min${c.track?` · ${got} von ${total} Sätzen erledigt`:''}.${c.hints?` Alle Sätze an der oberen Wdh.-Zahl geschafft? Gewicht erhöhen. ${c.goal==='kraft'?'2 Wdh.':'1–2 Wdh.'} in Reserve lassen.`:''}</p>`;
@@ -357,14 +358,13 @@ function labRender(){
  <h3>Muskelgruppen</h3><div class="chips">${LG.map(g=>chip('groups',g,g,c.groups.includes(g))).join('')}</div>
  ${row('Schwerpunkt','focusG',[['','keiner'],...c.groups.map(g=>[g,g])])}
  <h3>Umfang</h3>${step('Übungen je Einheit','ex',2,8,1)}${step('Minuten je Einheit','dur',20,90,5)}${step('Max. Sätze je Einheit','maxSets',4,24,1)}${step('Max. Kniebeuge-Einheiten','maxSq',0,3,1)}
- <h3>Übungen (antippen = abwählen)</h3>${c.groups.map(g=>`<p class="hint" style="margin:8px 0 2px">${g}</p><div class="chips">${pool.filter(x=>x[1]===g).map(x=>chip('ex1',x[0],x[0],!c.off.includes(x[0]))).join('')}</div>`).join('')}
+ <h3>Übungen (antippen = anwählen)</h3>${c.groups.map(g=>`<p class="hint" style="margin:8px 0 2px">${g}</p><div class="chips">${pool.filter(x=>x[1]===g).map(x=>chip('ex1',x[0],x[0],c.on.includes(x[0]))).join('')}</div>`).join('')}
  <div class="grid" style="margin-top:8px"><label>Eigene Übung<input id="lown"></label><label>Muskelgruppe<select id="lowng">${LG.map(g=>`<option>${g}</option>`).join('')}</select></label></div><button data-l="own" data-v="1" style="width:100%;margin-top:6px">+ Übung aufnehmen</button>
  <h3>Immer direkt nacheinander</h3><div class="grid"><label>Übung 1${sel(0,c.pair[0])}</label><label>Übung 2${sel(1,c.pair[1])}</label></div>
- <h3>Extras</h3><div class="chips">${[['track','Satz-Tracker mit Pausentimer'],['superset','Supersätze'],['warm','Aufwärmhinweis'],['hints','Steigerungshinweis']].map(([k,n])=>chip('flag',k,n,c[k])).join('')}</div>
  ${row('Ausdauer steuern nach','end',[['watt','Watt / Pace'],['hf','Tempo / HF']])}
- <h3>Vorschau</h3>${units.map((l,k)=>{const g=labGlue(l);return`<p class="pv"><b>Einheit ${'ABC'[k]}</b> <span>${g.reduce((t,x)=>t+x[1],0)} Sätze · ca. ${labMinutes(g)} min</span><br>${g.length?g.map(x=>`${esc(x[0])} ${x[1]}×${kReps(x)}`).join(' · '):'Keine passende Übung gewählt.'}</p>`}).join('')}
- ${units.some(l=>l.length<c.ex)?'<p class="hint warn">Nicht alle Übungsplätze sind belegt: Dauer, Satzgrenze oder Auswahl begrenzen die Einheit.</p>':''}
- <button data-l="mix" data-v="1" style="width:100%">🎲 Übungen neu mischen</button><button class="pri" data-l="go" data-v="1" style="margin-top:8px">Woche damit planen</button>`;
+ <h3>Vorschau</h3>${units.map((l,k)=>{const g=labGlue(l);return`<p class="pv"><b>Einheit ${'ABC'[k]}</b> <span>${g.reduce((t,x)=>t+x[1],0)} Sätze · ca. ${labMinutes(g)} min</span><br>${g.length?g.map(x=>`${esc(x[0])} ${x[1]}×${kReps(x)}`).join(' · '):'Noch keine Übung gewählt.'}</p>`}).join('')}
+ ${units.some(l=>l.length&&l.length<c.ex)?'<p class="hint warn">Nicht alle Übungsplätze sind belegt: Dauer, Satzgrenze oder Auswahl begrenzen die Einheit.</p>':''}
+ <button data-l="mix" data-v="1" style="width:100%">🎲 Übungen neu mischen</button><button class="pri" data-l="go" data-v="1" style="margin-top:8px"${units[0].length?'':' disabled'}>Woche damit planen</button>`;
 }
 function labSet(t){
  const p=lab(),c=p.cfg,k=t.dataset.l,v=t.dataset.v;
@@ -372,11 +372,11 @@ function labSet(t){
  if(k==='go'){tab='plan';next=1;editing=null;generate(2);render();scrollTo(0,0);return}
  if(k==='preset')p.cfg=v==='reset'?CFG():{...CFG(),name:c.name,own:c.own,...structuredClone(PRESET[v])};
  else if(k==='groups'){const g=tog(c.groups,v);if(!g.length)return;c.groups=LG.filter(x=>g.includes(x));if(!c.groups.includes(c.focusG))c.focusG=''}
- else if(k==='ex1')c.off=tog(c.off,v);
+ else if(k==='ex1')c.on=tog(c.on,v);
  else if(k==='flag')c[v]=!c[v];
  else if(k==='step')c[t.dataset.k]=Math.max(+t.dataset.min,Math.min(+t.dataset.max,c[t.dataset.k]+ +v));
  else if(k==='mix')c.seed++;
- else if(k==='own'){const n=$('lown').value.trim();if(!n||LIB.some(x=>x[0]===n)||c.own.some(x=>x[0]===n))return;const g=$('lowng').value;c.own.push([n,g]);if(!c.groups.includes(g))c.groups=LG.filter(x=>x===g||c.groups.includes(x))}
+ else if(k==='own'){const n=$('lown').value.trim();if(!n||LIB.some(x=>x[0]===n)||c.own.some(x=>x[0]===n))return;const g=$('lowng').value;c.own.push([n,g]);c.on.push(n);if(!c.groups.includes(g))c.groups=LG.filter(x=>x===g||c.groups.includes(x))}
  else c[k]=v;
  p.kplan={};render();
 }
@@ -916,7 +916,7 @@ $('labbox').onclick=e=>{const t=e.target.closest('[data-l]');if(t)labSet(t)};
 $('labbox').onchange=e=>{e.stopPropagation();const t=e.target,c=lab().cfg;if(t.id==='lname'){c.name=t.value.trim()||'Test';t.blur();render()}else if(t.dataset.lp!=null){c.pair[+t.dataset.lp]=t.value;lab().kplan={};render()}};
 $('labgo').onclick=()=>{tab='set';render();scrollTo(0,0)};
 $('rest').onclick=()=>{clearInterval(restTick);$('rest').hidden=true};
-theme(store.get('wb.theme','dark'));S.who=0;S.p.forEach(p=>p.focus='mix');S.p[2].cfg={...CFG(),...S.p[2].cfg};
+theme(store.get('wb.theme','dark'));S.who=0;S.p.forEach(p=>p.focus='mix');if(S.p[2].cfg&&!S.p[2].cfg.on)S.p[2].kplan={};S.p[2].cfg={...CFG(),...S.p[2].cfg,superset:false,warm:true,hints:true,track:true};
 // einmalig: Laufen auch bei Doreen anwählen
 if(!S.p[1].laufOn){const d=S.p[1];d.laufOn=true;d.sports.lauf=true;d.count.lauf||=1}
 render();

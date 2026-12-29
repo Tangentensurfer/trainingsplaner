@@ -38,6 +38,9 @@ label{color:var(--mut);font-size:13px;display:block}label>input,label>select{mar
 .day h3{margin:0;font-size:13px;color:var(--mut);font-weight:600}
 .day b{display:block}.day ul{margin:6px 0;padding-left:18px;font-size:14px}
 .edit{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.edit button{width:100%}
+.kp{margin-top:6px}.kp summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.kp summary::before{content:'▸';color:var(--str)}.kp[open] summary::before{content:'▾'}
+.kt td+td,.kt th+th{width:52px;white-space:nowrap;text-align:center;padding-left:6px;padding-right:6px}
+.kex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px;gap:6px;align-items:end;border-top:1px solid var(--line);padding:8px 0}.kex .nm{grid-column:1/-1}.kex button{padding:0}
 .bar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden}.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
 .fazit p{margin:8px 0}
 .day .acts{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
@@ -70,6 +73,8 @@ ul.ins{padding-left:18px;margin:0}ul.ins li{margin-bottom:8px}
  .pd .date b{display:block;font-size:12pt}
  .pd h2{font-size:11pt;margin:0 0 .8mm}.pd ul{margin:0;padding-left:4mm}
  .pd svg{height:9mm;width:100%}
+ .pd .kx{grid-column:2/4}
+ .pd .kcols{display:grid;grid-template-columns:1fr 1fr;gap:5mm;align-items:start}.pd .kt{font-size:7.8pt;line-height:1.1}.pd .kt td,.pd .kt th{padding:.1mm 2mm}.pd .kt td:first-child,.pd .kt th:first-child{padding-left:0}.pd .kt td+td,.pd .kt th+th{width:9mm;padding-left:1mm;padding-right:1mm}
  .tick{width:6mm;height:6mm;border:.4mm solid #8b95a3;border-radius:1.2mm}
  .fazit{background:#fff!important;color:#17202a;margin-bottom:0;border:.3mm solid #dfe4eb;border-radius:3mm;padding:1.5mm 4mm;break-inside:avoid;margin-top:2mm}.fazit h2{font-size:11pt;margin:0 0 1mm}.fazit p{margin:1mm 0}.fazit ul{margin:1mm 0;padding-left:4mm}.fazit .hint{color:#5f6b7c;margin:1mm 0;font-size:8pt}.fazit .warn{color:#8a5a06}.bar{height:3mm}.legend{font-size:8.5pt;margin-top:1mm}
  .pf{color:#5f6b7c;margin:1.5mm 0 0;font-size:7.5pt}
@@ -127,7 +132,12 @@ ul.ins{padding-left:18px;margin:0}ul.ins li{margin-bottom:8px}
 <p class="hint m">Rad: Intervalle bis 5 min nach km/h („Hart“ und „Locker“), längere Belastungen nach Herzfrequenz.</p>
 <p class="hint">Damit Pace-Ziele auf der Uhr ankommen, muss in intervals.icu bei „Run“ eine Schwellenpace eingetragen sein.</p></div>
 <p class="hint">Der Schlüssel bleibt nur in diesem Browser gespeichert.</p>
-</div></section>
+</div>
+<div class="card"><h2>Sicherung</h2>
+<button class="pri" id="export">Als Datei speichern</button>
+<button id="restore" style="width:100%;margin-top:8px">Datei laden</button><input type="file" id="file" accept=".json,application/json" hidden>
+<p class="hint">Enthält Einstellungen, Wochenpläne und geänderte Übungen beider Profile, aber keinen API-Schlüssel.</p>
+<div id="bmsg" role="status" style="margin-top:8px"></div></div></section>
 </main>
 <div id="print" aria-hidden="true"></div>
 <script>
@@ -152,14 +162,82 @@ const me=()=>S.p[S.who];
 const ws=()=>addDays(monday(),7*next);
 const W=(p,w=ws())=>p.weeks[w]||null;
 
-const KRAFT=45; // feste Dauer Krafttraining
-Object.values(S.p).forEach(p=>Object.values(p.weeks).forEach(w=>w.days.forEach(d=>{if(d&&d.sport==='kraft')d.min=KRAFT})));
+const KRAFT=45,KURZ=30; // Krafttraining: normal und Kurzversion
+const kMin=i=>i===0?KURZ:KRAFT; // Kurzversion nur im Profil Leistung
+const kDur=(i,cap)=>i===0&&cap>0&&cap<KRAFT?KURZ:KRAFT;
+Object.values(S.p).forEach(p=>Object.values(p.weeks).forEach(w=>w.days.forEach(d=>{if(d&&d.sport==='kraft'&&d.min!==KURZ)d.min=KRAFT})));
+/* ---------- Kraftplan (nur Profil Leistung) ---------- */
+// [Übung, Sätze, Wdh. von, Wdh. bis]
+const KDEF={
+ '1':[['Kniebeuge',3,6,8],['Bankdrücken',3,6,8],['Latzug',2,8,12],['Assisted Dips',2,8,12],['Kurzhantel-Flys',2,10,15],['Langhantelrudern',2,8,12]],
+ '2A':[['Kniebeuge',3,6,8],['Bankdrücken',3,6,8],['Latzug',2,8,12],['Assisted Dips',2,8,12],['Rückenstrecken (Fokus Hamstrings)',2,10,12],['Seitheben',2,10,15]],
+ '2B':[['Latzug',2,6,8],['Bankdrücken',3,8,10],['Kniebeuge',2,8,10],['Kurzhantel-Flys',2,10,15],['Assisted Dips',2,8,12],['Langhantelrudern',2,8,12],['Preacher Curls',1,8,12]],
+ '3A':[['Kniebeuge',3,5,8],['Bankdrücken',3,8,10],['Assisted Dips',2,8,12],['Seitheben',2,10,15]],
+ '3B':[['Bankdrücken',3,6,8],['Latzug',2,8,12],['Kurzhantel-Flys',2,10,15],['Trizepsdrücken Seil',2,9,14]],
+ '3C':[['Latzug',2,6,8],['Kniebeuge',2,8,10],['Assisted Dips',2,8,12],['Langhantelrudern',2,8,12],['Rückenstrecken (Fokus Hamstrings)',2,10,12],['Preacher Curls',2,8,12]]};
+const kOn=(i,s)=>i===0&&!!s&&s.kind==='str';
+// Plan nach Zahl der Krafttage; der Buchstabe wird fest an der Einheit gespeichert
+const kUnit=(wk,d)=>wk.days[d]?.u||'1';
+const kSquat=(p,u)=>kList(p,u).some(x=>/kniebeuge|squat/i.test(x[0]));
+const demanding=x=>!!x&&x.kind!=='str'&&(x.kind==='hard'||x.kind==='long');
+const perms=a=>a.length<2?[a]:a.flatMap((x,k)=>perms([...a.slice(0,k),...a.slice(k+1)]).map(r=>[x,...r]));
+// Vergangene Einheiten behalten ihren Buchstaben
+function assignUnits(p,wk,w){
+ const ks=[0,1,2,3,4,5,6].filter(d=>wk.days[d]?.kind==='str'),n=Math.min(3,ks.length);
+ const done=ks.filter(d=>wk.days[d].u&&addDays(w,d)<today()),open=ks.filter(d=>!done.includes(d));
+ const all=[...'ABC'.slice(0,n)],used=done.map(d=>wk.days[d].u[1]),order=[...all.filter(x=>!used.includes(x)),...all.filter(x=>used.includes(x))];
+ let pick=open.map((_,k)=>order[k%order.length]);
+ const unit=l=>n<2?'1':n+l,cost=l=>open.filter((d,k)=>demanding(wk.days[d+1])&&kSquat(p,unit(l[k]))).length;
+ if(n===3)pick=perms(pick).reduce((best,l)=>cost(l)<cost(best)?l:best,pick);
+ open.forEach((d,k)=>wk.days[d].u=unit(pick[k]));
+}
+const kName=u=>u==='1'?'Ganzkörper':'Einheit '+u[1];
+const kList=(p,u)=>p.kplan?.[u]||KDEF[u];
+const kEdit=(p,u)=>((p.kplan||={})[u]||=KDEF[u].map(x=>[...x]));
+const kSets=l=>l.reduce((t,x)=>t+x[1],0);
+const kReps=x=>x[2]===x[3]?String(x[2]):x[2]+'–'+x[3];
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const kShort=l=>{let rest=9;return l.map(x=>{const n=Math.min(2,x[1],rest);rest-=n;return[x[0],n,x[2],x[3]]}).filter(x=>x[1])};
+// Fokus: Übungen der gewählten Muskelgruppe rücken nach vorn (auch in der Kurzversion)
+const KFOCUS={brust:'Brust',ruecken:'Rücken',bein:'Beine'};
+function muscle(n){
+ if(/kniebeuge|squat|rückenstreck|bein|kreuzheben|ausfallschritt|waden|hüft/i.test(n))return'bein';
+ if(/bankdrück|brust|fly|flies|dips|liegestütz|butterfly/i.test(n))return'brust';
+ if(/latzug|rudern|klimmz|pulldown|rückenzug/i.test(n))return'ruecken';
+ return'';
+}
+const kSorted=(l,f)=>f?[...l.filter(x=>muscle(x[0])===f),...l.filter(x=>muscle(x[0])!==f)]:l;
+const isSquat=n=>/kniebeuge|squat/i.test(n);
+const kBase=(p,u,s)=>s.sq==='none'?kList(p,u).filter(x=>!isSquat(x[0])):s.sq==='belt'?kList(p,u).map(x=>isSquat(x[0])?['Belt Squats',...x.slice(1)]:x):kList(p,u);
+const kFor=(p,u,s)=>{const l=kSorted(kBase(p,u,s),s.kf);return s.min<KRAFT?kShort(l):l};
+// Höchstens 2 Kniebeuge-Einheiten je Woche: die zweite mit Belt Squats; bei nur einer wechselt es wöchentlich
+function markSquats(p,wk,w){
+ const all=wk.days.filter(s=>s&&s.kind==='str');all.forEach(s=>delete s.sq);
+ const hit=wk.days.map((s,d)=>s&&s.kind==='str'&&kList(p,kUnit(wk,d)).some(x=>isSquat(x[0]))?s:null).filter(Boolean);
+ hit.forEach((s,k)=>s.sq=k>1?'none':(hit.length===1?weekNo(w)%2===1:k===1)?'belt':'squat');
+}
+const kTitle=(u,s)=>kName(u)+(s.kf?' · Fokus '+KFOCUS[s.kf]:'')+(s.min<KRAFT?' · Kurzversion':'');
+const kTable=l=>`<table class="kt"><tr><th>Übung</th><th>Sätze</th><th>Wdh.</th></tr>${l.map(x=>`<tr><td>${esc(x[0])}</td><td>${x[1]}</td><td>${kReps(x)}</td></tr>`).join('')}</table>`;
+const kOpen=new Set();
+function kraftHTML(p,u,key,s){
+ const l=kFor(p,u,s),n=kSets(l);
+ return`<details class="kp" data-k="${key}"${kOpen.has(key)?' open':''}><summary>${l.length} Übungen · ${n} Sätze</summary>${kTable(l)}${n>14?'<p class="hint warn">Mehr als 14 Sätze in einer Einheit.</p>':''}${s.kf&&!l.some(x=>muscle(x[0])===s.kf)?`<p class="hint warn">Diese Einheit hat keine Übung für ${KFOCUS[s.kf]}.</p>`:''}</details>`;
+}
+function kraftEditor(p,u){
+ const l=kList(p,u),names=[...new Set([...Object.values(KDEF).flat().map(x=>x[0]),'Belt Squats'])];
+ const num=(label,r,f,v,max)=>`<label>${label}<input type="number" inputmode="numeric" min="1" max="${max}" value="${v}" data-kr="${r}" data-kf="${f}"></label>`;
+ return`<h2 style="margin-top:14px">Übungen: ${u==='1'?'1× pro Woche':u[0]+'× pro Woche, '+kName(u)}</h2><p class="hint" style="margin:0 0 8px">Änderungen gelten für diese Einheit auch in allen anderen Wochen. Die Kurzversion (30 min) entsteht daraus: höchstens 2 Sätze pro Übung, die ersten 9 Sätze. Kniebeugen stehen höchstens 2× pro Woche im Plan, regelmäßig als Belt Squats.</p>
+ <datalist id="exlist">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+ ${l.map((x,r)=>`<div class="kex"><label class="nm">Übung<input list="exlist" value="${esc(x[0])}" data-kr="${r}" data-kf="0"></label>${num('Sätze',r,1,x[1],3)}${num('Wdh. von',r,2,x[2],50)}${num('Wdh. bis',r,3,x[3],50)}<button data-kdel="${r}" aria-label="${esc(x[0])} entfernen">✕</button></div>`).join('')}
+ <button data-kadd="1">+ Übung hinzufügen</button>${p.kplan?.[u]?'<button data-kreset="1" style="margin-top:8px">Vorschlag wiederherstellen</button>':''}`;
+}
+
 /* ---------- Verteilung ---------- */
-function sessions(p,i,free,deload){
+function sessions(p,i,free,deload,kcap){
  let list=[];const on=Object.keys(SPORT).filter(s=>p.sports[s]);
  if(p.mode==='count')on.forEach(s=>{for(let n=0;n<(p.count[s]||0);n++)list.push({sport:s})});
  else if(on.length){
-  const n=Math.min(free,6),endu=on.filter(s=>s!=='kraft'),want=Math.round(n*{end:0.17,mix:0.34,str:0.6}[p.focus||'mix']),str=p.sports.kraft?(endu.length?Math.max(n>1?1:0,Math.min(want,3,n-1)):n):0;
+  const n=Math.min(free,6),endu=on.filter(s=>s!=='kraft'),want=Math.round(n*{end:0.17,mix:0.34,str:0.6}[p.focus||'mix']),str=Math.min(kcap,p.sports.kraft?(endu.length?Math.max(n>1?1:0,Math.min(want,3,n-1)):n):0);
   for(let k=0;k<n-str&&endu.length;k++)list.push({sport:endu[k%endu.length]});
   for(let k=0;k<str;k++)list.push({sport:'kraft'});
  }
@@ -172,8 +250,28 @@ function sessions(p,i,free,deload){
  if(can.length>=2){const l=[...can].reverse().find(s=>s.kind==='easy');if(l&&!deload)l.kind='long'}
  return list;
 }
+// Kürzt die Liste auf das, was in die Woche passt; der Fokus entscheidet, mindestens 1× Kraft bleibt
+function trim(i,p,list,cap,fixed){
+ const open=[0,1,2,3,4,5,6].filter(d=>!fixed[d]&&cap[d]>0),kdays=open.filter(d=>cap[d]>=kMin(i)).length,notes=[],focus=p.focus||'mix';
+ const count=k=>list.filter(s=>(s.sport==='kraft')===k).length,tage=n=>n===1?'1 freier Tag':n+' freie Tage';
+ const drop=s=>list.splice(list.lastIndexOf(s),1),over=count(true)-kdays;
+ if(over>0){for(let k=0;k<over;k++)drop(list.filter(s=>s.sport==='kraft').pop());notes.push(`${over}× Kraft nicht eingeplant: nur ${tage(kdays)} mit mindestens ${kMin(i)} min.`)}
+ const gone={};
+ while(list.length>open.length){
+  const kr=count(true),en=count(false);
+  const dropKraft=!en||(kr>1&&(focus==='end'||(focus==='str'?en<=1:kr>en)));
+  let v;
+  if(dropKraft)v=list.filter(s=>s.sport==='kraft').pop();
+  else{const endu=list.filter(s=>s.sport!=='kraft'),kind=['easy','long','hard'].find(k=>endu.some(s=>s.kind===k)),num=sp=>endu.filter(s=>s.sport===sp).length;
+   v=endu.filter(s=>s.kind===kind).reduce((a,b)=>num(b.sport)>=num(a.sport)?b:a)}
+  drop(v);gone[SPORT[v.sport]]=(gone[SPORT[v.sport]]||0)+1;
+ }
+ const txt=Object.entries(gone).map(([n,c])=>`${c}× ${n}`).join(', ');
+ if(txt)notes.push(`${txt} nicht eingeplant: nur ${tage(open.length)} für die Einheiten.`);
+ return{list,notes};
+}
 // Probiert alle Anordnungen durch und nimmt die beste
-function place(list,cap,fixed){
+function place(i,list,cap,fixed){
  const prio={hard:0,long:1,easy:2,str:3};list=[...list].sort((a,b)=>prio[a.kind]-prio[b.kind]);
  const slots=fixed.slice(),open=[0,1,2,3,4,5,6].filter(d=>!slots[d]&&cap[d]>0);
  const n=Math.min(list.length,open.length);list=list.slice(0,n);
@@ -181,9 +279,10 @@ function place(list,cap,fixed){
  const score=()=>{let v=0;for(let d=0;d<7;d++){const s=slots[d];if(!s)continue;const nx=slots[d+1],hardish=x=>x&&(x.kind==='hard'||x.kind==='long');
    if(s.kind==='hard'){v+=cap[d]>=45?20:-40;if(nx&&nx.kind==='hard')v-=100;else if(hardish(nx))v-=15;if(slots[d+2]&&slots[d+2].kind==='hard')v-=5}
    if(s.kind==='long'){v+=cap[d]/4;if(nx&&nx.kind==='hard')v-=15}
-   if(s.kind==='str'&&cap[d]<KRAFT)v-=500;
+   if(s.kind==='str')v-=cap[d]<kMin(i)?500:cap[d]<KRAFT?25:0;
    if(s.kind==='str'&&nx&&nx.kind==='hard')v-=30;
-   if(nx&&nx.sport===s.sport)v-=s.sport==='lauf'?20:s.sport==='kraft'?18:6;
+   if(s.kind==='str'&&nx&&nx.kind==='long')v-=20;
+   if(nx&&nx.sport===s.sport)v-=s.sport==='lauf'?20:s.sport==='kraft'?40:6;
   }
   let run=0;for(let d=0;d<7;d++){run=slots[d]?run+1:0;if(run>3)v-=8}return v};
  (function go(k){
@@ -193,8 +292,8 @@ function place(list,cap,fixed){
  })(0);
  return best;
 }
-function durations(p,plan,cap){
- plan.forEach((s,d)=>{if(!s||s.locked)return;if(s.kind==='str'){if(cap[d]>=KRAFT)s.min=KRAFT;else plan[d]=null;return}
+function durations(i,p,plan,cap){
+ plan.forEach((s,d)=>{if(!s||s.locked)return;if(s.kind==='str'){if(cap[d]>=kMin(i))s.min=kDur(i,cap[d]);else plan[d]=null;return}
   const f=1+p.level*0.05,base=s.kind==='long'?(s.sport==='rad'?100:70):s.kind==='hard'?(s.sport==='rad'?65:50):(s.sport==='rad'?60:40);
   s.min=Math.max(20,Math.min(cap[d],Math.round(base*f*(p.deloadNow?0.7:1)/5)*5))});
 }
@@ -202,12 +301,13 @@ function generate(i,keep){
  const p=S.p[i],w=ws(),old=W(p,w),deload=$('deload').checked;
  const off=keep&&old?old.off:[],cap=p.avail.map((m,d)=>off.includes(d)||addDays(w,d)<today()?0:m);
  const fixed=[0,1,2,3,4,5,6].map(d=>old&&addDays(w,d)<today()&&old.days[d]?{...old.days[d],locked:true}:null);
- let list=sessions(p,i,cap.filter(m=>m>0).length+fixed.filter(Boolean).length,deload);
+ const kcap=cap.filter((m,d)=>m>=kMin(i)&&!fixed[d]).length+fixed.filter(f=>f&&f.kind==='str').length;
+ let list=sessions(p,i,cap.filter(m=>m>0).length+fixed.filter(Boolean).length,deload,kcap);
  fixed.filter(Boolean).forEach(f=>{let k=list.findIndex(s=>s.sport===f.sport&&s.kind===f.kind);if(k<0)k=list.findIndex(s=>s.sport===f.sport);if(k>=0)list.splice(k,1)});
- const days=place(list,cap,fixed);
- p.deloadNow=deload;durations(p,days,cap);
- const missing=list.length-days.filter(s=>s&&!s.locked).length;
- p.weeks[w]={days,off,deload,missing,sent:old?.sent||{}};
+ const fit=trim(i,p,list,cap,fixed),days=place(i,fit.list,cap,fixed);
+ p.deloadNow=deload;durations(i,p,days,cap);
+ p.weeks[w]={days,off,deload,notes:fit.notes,sent:old?.sent||{}};
+ assignUnits(p,p.weeks[w],w);
 }
 
 /* ---------- Workouts ---------- */
@@ -274,15 +374,19 @@ function editor(i,s,d,w){
  const field=(label,f,v,min,max,step)=>`<label>${label}<input type="number" inputmode="decimal" data-e="${f}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`;
  let h=`<label>Sportart<select data-e="sport">${opt(Object.entries(SPORT),s.sport)}</select></label>`;
  if(!blockerOnly(i,s))h+=`<label>Trainingsfokus<select data-e="focus">${opt(MENU[s.sport].map(k=>[k,NAME[k]]),focusKey(s,w))}</select></label>`;
- h+=s.sport==='kraft'?'<label>Dauer<input value="45 min (fest)" disabled></label>':field('Dauer (min)','min',s.min,20,300,5);
+ if(kOn(i,s))h+=`<label>Trainingsfokus<select data-e="kf">${opt([['','Standard'],...Object.entries(KFOCUS)],s.kf||'')}</select></label>`;
+ h+=s.sport==='kraft'?(i===0?`<label>Dauer<select data-e="kdur">${opt([[KRAFT,'45 min'],[KURZ,'30 min (Kurzversion)']],s.min)}</select></label>`:'<label>Dauer<input value="45 min (fest)" disabled></label>'):field('Dauer (min)','min',s.min,20,300,5);
  if(!blockerOnly(i,s)&&IV[s.sport][focusKey(s,w)]){const c=setup(s,S.p[i].level,w);h+=field('Wiederholungen','reps',c.reps,1,30,1)+field('Intervall (min)','on',+(c.on/60).toFixed(2),0.25,60,0.25)+field('Pause (min)','off',+(c.off/60).toFixed(2),0.25,30,0.25)}
- return`<div class="edit"><div class="grid">${h}</div><button data-remove="${d}" style="margin-top:8px">Einheit entfernen</button></div>`;
+ const kr=kOn(i,s)?kraftEditor(S.p[i],kUnit(W(S.p[i],w),d)):'';
+ return`<div class="edit"><div class="grid">${h}</div>${kr}<button data-remove="${d}" style="margin-top:8px">Einheit entfernen</button></div>`;
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const kindFor=s=>s.sport==='kraft'?'str':s.focus&&IV[s.sport][s.focus]?'hard':s.min>=75?'long':'easy';
 function edit(d,f,v){
  const p=me(),w=ws(),wk=W(p),s=wk.days[d];if(!s)return;
- if(f==='sport'){s.sport=v;delete s.reps;delete s.on;delete s.off;s.focus=v==='kraft'?undefined:'ga';if(v==='kraft')s.min=KRAFT;s.kind=kindFor(s)}
+ if(f==='kf'){s.kf=v||undefined}
+ else if(f==='kdur'){s.min=+v===KURZ?KURZ:KRAFT}
+ else if(f==='sport'){s.sport=v;delete s.reps;delete s.on;delete s.off;s.focus=v==='kraft'?undefined:'ga';if(v==='kraft')s.min=kDur(S.who,p.avail[d]);s.kind=kindFor(s);delete s.u;assignUnits(p,wk,w)}
  else if(f==='focus'){s.focus=v;delete s.reps;delete s.on;delete s.off;s.kind=kindFor(s)}
  else{const n=Number(String(v).replace(',','.'));if(!(n>0))return;
   if(f==='min'){s.min=clamp(Math.round(n),20,300);delete s.reps}
@@ -314,6 +418,12 @@ function summary(i,w){
  if(nHard>3)issues.push('Mehr als 3 harte Einheiten in einer Woche sind für die meisten zu viel.');
  if(rest<1&&list.length)issues.push('Es fehlt ein Ruhetag.');
  if(endu.length>=3&&!nHard&&!W(p,w).deload)issues.push('Kein intensiver Reiz: für Fortschritte eine Intervalleinheit ergänzen.');
+ days.forEach((s,d)=>{
+  if(s?.kind!=='str')return;
+  if(i===0&&demanding(days[d+1])&&kFor(p,kUnit(W(p,w),d),s).some(x=>isSquat(x[0])))issues.push(`${WD[d]}: Kniebeugen direkt vor ${days[d+1].kind==='hard'?'einer harten':'einer langen'} Einheit am ${WD[d+1]}.`);
+  if(days[d+1]?.kind==='str')issues.push(`${WD[d]} und ${WD[d+1]}: Krafttraining an zwei Tagen hintereinander.`);
+  if(p.avail[d]<s.min&&addDays(w,d)>=today())issues.push(`${WD[d]}: Krafttraining, aber weniger als ${s.min} min eingetragen.`);
+ });
  let fit,tone='';
  const d=p.fit,fresh=d&&d.ctl>0&&(new Date(today())-new Date(d.date))/864e5<=14;
  const prev=W(p,addDays(w,-7));
@@ -345,6 +455,8 @@ function summaryHTML(i,w){
 function render(){
  const i=S.who,p=me(),w=ws(),wk=W(p);
  document.body.dataset.p=i;
+ if(wk&&wk.days.some(s=>s?.kind==='str'&&!s.u))assignUnits(p,wk,w);
+ if(wk&&i===0)markSquats(p,wk,w);
  for(const[id,v]of[['who',i],['tab',tab],['week',next],['mode',p.mode],['focus',p.focus||'mix'],['feel',p.felt===monday()?p.feltV:null]])$(id).querySelectorAll('button').forEach(b=>b.className=String(v)===b.dataset.v?'sel':'');
  ['plan','back','set'].forEach(t=>$('s-'+t).hidden=t!==tab);
  $('days').innerHTML=WD.map((n,d)=>`<label>${n}<select data-d="${d}" aria-label="Minuten ${n}">${MIN.map(m=>`<option value="${m}"${m===p.avail[d]?' selected':''}>${m||'–'}</option>`).join('')}</select></label>`).join('');
@@ -354,42 +466,53 @@ function render(){
  $('fhint').textContent=p.mode==='count'?'Die Anzahl bestimmst du oben. Der Fokus steuert die Dauer beim Kraftblock und wie viele harte Einheiten dazukommen.':{end:'Überwiegend Rad und Laufen, etwa 1 Krafttag.',mix:'Etwa ein Drittel Krafttage, der Rest Ausdauer.',str:'Bis zu 3 Krafttage, höchstens 1 harte Ausdauereinheit.'}[p.focus||'mix'];
  const past=[1,2,3].every(n=>{const o=p.weeks[addDays(w,-7*n)];return o&&!o.deload});
  $('dlhint').textContent=past?'Drei Wochen in Folge voll trainiert: Jetzt wäre eine Entlastungswoche sinnvoll.':'';
- $('plan').innerHTML=!wk?'':`<p class="hint" style="margin:0 2px 8px">${nice(w)} bis ${nice(addDays(w,6))}${wk.deload?' · Entlastungswoche':''}</p>`+(wk.missing>0?`<p class="hint warn">${wk.missing} Einheit(en) passen nicht in die freien Tage.</p>`:'')+wk.days.map((s,d)=>{
+ $('plan').innerHTML=!wk?'':`<p class="hint" style="margin:0 2px 8px">${nice(w)} bis ${nice(addDays(w,6))}${wk.deload?' · Entlastungswoche':''}</p>`+(wk.notes||(wk.missing>0?[wk.missing+' Einheit(en) passen nicht in die freien Tage.']:[])).map(x=>`<p class="hint warn">${x}</p>`).join('')+wk.days.map((s,d)=>{
   const date=addDays(w,d),old=date<today();
   const tools=old?'':s?`<button data-edit="${d}" style="width:100%;margin-top:8px">${editing===d?'Fertig':'Anpassen'}</button>${editing===d?editor(i,s,d,w):''}`:`<button data-add="${d}" style="width:100%;margin-top:8px">+ Einheit hinzufügen</button>`;
   const move=s&&!old?`<div class="acts"><select data-move="${d}" aria-label="Verschieben"><option value="">Verschieben auf …</option>${WD.map((n,e)=>e!==d&&addDays(w,e)>=today()?`<option value="${e}">${n}${wk.days[e]?' (tauschen)':''}</option>`:'').join('')}</select><button data-off="${d}">Fällt aus</button></div>`:'';
-  return`<div class="card day ${s?s.kind:''}"><h3>${WD[d]} ${nice(date)}</h3>${s?`<b>${title(s,w)} · ${s.min} min</b>${blockerOnly(i,s)?'':`<ul>${describe(i,s,w).show.map(x=>`<li>${x}</li>`).join('')}</ul>`}${tools}${move}`:`<span class="hint">${wk.off.includes(d)?'ausgefallen':'frei'}</span>${tools}`}</div>`}).join('')+summaryHTML(i,w);
+  const u=kOn(i,s)?kUnit(wk,d):'';
+  return`<div class="card day ${s?s.kind:''}"><h3>${WD[d]} ${nice(date)}</h3>${s?`<b>${title(s,w)}${u?' · '+kTitle(u,s):''} · ${s.min} min</b>${u?kraftHTML(p,u,w+d,s):blockerOnly(i,s)?'':`<ul>${describe(i,s,w).show.map(x=>`<li>${x}</li>`).join('')}</ul>`}${tools}${move}`:`<span class="hint">${wk.off.includes(d)?'ausgefallen':'frei'}</span>${tools}`}</div>`}).join('')+summaryHTML(i,w);
  $('sendbox').hidden=!wk;$('send').textContent=`Woche an intervals.icu senden (${i?'Geschwindigkeit/HF':'Leistung'})`;
  for(const k of['key','iftp','lthr','vg','vt','runby','pe','ph','rlthr'])if(document.activeElement!==$(k))$(k).value=p[k];
  document.querySelectorAll('.w').forEach(e=>e.hidden=i!==0);document.querySelectorAll('.m').forEach(e=>e.hidden=i!==1);
  $('lvl').textContent=`Belastungsstufe: ${p.level>0?'+':''}${p.level} (wirkt beim nächsten Erstellen des Plans)`;
  save();
 }
+const i0=()=>S.who===0;
 const say=(t,c='',id='msg')=>{$(id).textContent=t;$(id).className=c};
 $('who').onclick=e=>{const v=e.target.dataset.v;if(v!=null){S.who=+v;$('deload').checked=false;editing=null;say('');say('','','rmsg');$('back').innerHTML='';say('','','smsg');render()}};
 $('tab').onclick=e=>{const v=e.target.dataset.v;if(v){tab=v;render()}};
 $('week').onclick=e=>{const v=e.target.dataset.v;if(v!=null){next=+v;editing=null;say('');render()}};
 $('focus').onclick=e=>{const v=e.target.dataset.v;if(v){me().focus=v;render()}};
 $('mode').onclick=e=>{const v=e.target.dataset.v;if(v){me().mode=v;render()}};
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)e.target.open?kOpen.add(k):kOpen.delete(k)},true);
 document.addEventListener('change',e=>{const t=e.target,p=me();
- if(t.dataset.e)edit(editing,t.dataset.e,t.value);
+ if(t.dataset.kf!=null){const l=kEdit(p,kUnit(W(p),editing)),x=l[+t.dataset.kr],f=+t.dataset.kf;
+  if(f===0){if(t.value.trim())x[0]=t.value.trim().slice(0,60)}
+  else{const n=Math.round(+t.value);if(n>0){x[f]=clamp(n,1,f===1?3:50);if(f===2&&x[3]<x[2])x[3]=x[2];if(f===3&&x[2]>x[3])x[2]=x[3]}}}
+ else if(t.dataset.e)edit(editing,t.dataset.e,t.value);
  else if(t.dataset.d!=null)p.avail[t.dataset.d]=+t.value;
  else if(t.dataset.s)p.sports[t.dataset.s]=t.checked;
  else if(t.dataset.c)p.count[t.dataset.c]=Math.max(0,Math.min(7,+t.value||0));
- else if(t.dataset.move!=null){if(!t.value)return;const d=W(p).days,a=+t.dataset.move,b=+t.value;[d[a],d[b]]=[d[b],d[a]];[d[a],d[b]].forEach((s,k)=>{if(s){if(s.sport!=='kraft')s.min=Math.min(s.min,p.avail[k?b:a]||s.min)}});W(p).edited=true;editing=null;say('Verschoben. Bitte erneut senden.','warn')}
+ else if(t.dataset.move!=null){if(!t.value)return;const d=W(p).days,a=+t.dataset.move,b=+t.value;
+  for(const[x,to]of[[d[a],b],[d[b],a]])if(x?.kind==='str'&&p.avail[to]<kMin(S.who)&&!confirm(`Für ${WD[to]} sind ${p.avail[to]?'nur '+p.avail[to]+' min':'keine Zeit'} eingetragen, Krafttraining braucht ${kMin(S.who)} min. Trotzdem verschieben?`)){t.value='';return}[d[a],d[b]]=[d[b],d[a]];[d[a],d[b]].forEach((s,k)=>{if(s){s.min=s.sport!=='kraft'?Math.min(s.min,p.avail[k?b:a]||s.min):kDur(S.who,p.avail[k?b:a])}});W(p).edited=true;editing=null;say('Verschoben. Bitte erneut senden.','warn')}
  else if(t.id in p)p[t.id]=t.value.trim();
  else return;
  render()});
 $('plan').onclick=e=>{const t=e.target.dataset,p=me(),w=ws(),wk=W(p);
  if(t.edit!=null)editing=editing===+t.edit?null:+t.edit;
- else if(t.add!=null){const d=+t.add;wk.days[d]={sport:p.sports.rad?'rad':p.sports.lauf?'lauf':'kraft',kind:'easy',min:Math.max(20,Math.min(60,p.avail[d]||60))};if(wk.days[d].sport==='kraft'){wk.days[d].kind='str';wk.days[d].min=KRAFT}wk.off=wk.off.filter(x=>x!==d);wk.edited=true;editing=d}
- else if(t.remove!=null){wk.days[+t.remove]=null;wk.edited=true;editing=null;say('Entfernt. Bitte erneut senden.','warn')}
+ else if(t.add!=null){const d=+t.add;wk.days[d]={sport:p.sports.rad?'rad':p.sports.lauf?'lauf':'kraft',kind:'easy',min:Math.max(20,Math.min(60,p.avail[d]||60))};if(wk.days[d].sport==='kraft'){wk.days[d].kind='str';wk.days[d].min=kDur(S.who,p.avail[d])}wk.off=wk.off.filter(x=>x!==d);wk.edited=true;editing=d;assignUnits(p,wk,w)}
+ else if(t.remove!=null){wk.days[+t.remove]=null;assignUnits(p,wk,w);wk.edited=true;editing=null;say('Entfernt. Bitte erneut senden.','warn')}
+ else if(t.kadd!=null)kEdit(p,kUnit(wk,editing)).push(['Neue Übung',2,8,12]);
+ else if(t.kdel!=null)kEdit(p,kUnit(wk,editing)).splice(+t.kdel,1);
+ else if(t.kreset!=null){const u=kUnit(wk,editing);if(!confirm('Deine Änderungen an dieser Einheit verwerfen?'))return;delete p.kplan[u]}
  else if(t.off!=null){ // übrige Einheiten bleiben, nur die ausgefallene zieht um
   const d=+t.off,s=wk.days[d];wk.days[d]=null;wk.off.push(d);editing=null;
-  const hard=x=>wk.days[x]?.kind==='hard';
-  const free=[0,1,2,3,4,5,6].filter(x=>!wk.days[x]&&!wk.off.includes(x)&&addDays(w,x)>=today()&&p.avail[x]>=(s.kind==='str'?KRAFT:1)).sort((a,b)=>(hard(a-1)+hard(a+1))-(hard(b-1)+hard(b+1))||p.avail[b]-p.avail[a]);
-  if(free.length){const x=free[0];if(s.min>p.avail[x]){s.min=p.avail[x];delete s.reps}wk.days[x]=s;say(`Auf ${WD[x]} verlegt. Bitte erneut senden.`,'warn')}
-  else say('Kein freier Tag mehr, die Einheit entfällt. Bitte erneut senden.','warn');
+  const hard=x=>wk.days[x]?.kind==='hard',str=x=>wk.days[x]?.kind==='str';
+  const bad=x=>s.kind==='str'?2*demanding(wk.days[x+1])+str(x-1)+str(x+1):hard(x-1)+hard(x+1);
+  const free=[0,1,2,3,4,5,6].filter(x=>!wk.days[x]&&!wk.off.includes(x)&&addDays(w,x)>=today()&&p.avail[x]>=(s.kind==='str'?kMin(S.who):1)).sort((a,b)=>bad(a)-bad(b)||p.avail[b]-p.avail[a]);
+  if(free.length){const x=free[0];if(s.kind==='str')s.min=kDur(S.who,p.avail[x]);else if(s.min>p.avail[x]){s.min=p.avail[x];delete s.reps}wk.days[x]=s;say(`Auf ${WD[x]} verlegt. Bitte erneut senden.`,'warn')}
+  else say(`${s.kind==='str'?'Krafttraining'+(i0()?' '+kName(s.u||'1'):''):title(s,w)} entfällt: kein freier Tag${s.kind==='str'?' mit '+kMin(S.who)+' min':''} mehr. Bitte erneut senden.`,'warn');
   wk.edited=true}
  else return;
  render()};
@@ -407,9 +530,10 @@ function buildPrint(){
  const list=wk.days.filter(Boolean),endu=list.filter(s=>s.kind!=='str'),h=m=>(m/60).toFixed(1).replace('.',',')+' h',sum=a=>a.reduce((t,s)=>t+s.min,0);
  $('print').innerHTML=`<div class="ph"><h1>Trainingswoche</h1><div><b>${nice(w)} – ${nice(addDays(w,6))}${addDays(w,6).slice(0,4)}</b><br>${i?'Geschwindigkeit/HF':'Leistung'}${wk.deload?' · Entlastungswoche':''}</div></div>
  <div class="stats"><div><b>${list.length}</b>Einheiten</div><div><b>${h(sum(endu))}</b>Ausdauer</div><div><b>${h(sum(list)-sum(endu))}</b>Kraft</div><div><b>${list.filter(s=>s.kind==='hard').length}</b>Intervalltage</div></div>
- <div class="strip">${wk.days.map((s,d)=>`<div class="${s?s.kind:''}"><b>${WD[d]}</b>${s?(s.kind==='str'?'Kraft':SPORT[s.sport]+'<br>'+focusName(s,w))+'<br>'+s.min+' min':'frei'}</div>`).join('')}</div>
+ <div class="strip">${wk.days.map((s,d)=>`<div class="${s?s.kind:''}"><b>${WD[d]}</b>${s?(s.kind==='str'?'Kraft'+(kOn(i,s)&&kUnit(wk,d)!=='1'?' '+kUnit(wk,d)[1]:''):SPORT[s.sport]+'<br>'+focusName(s,w))+'<br>'+s.min+' min':'frei'}</div>`).join('')}</div>
  ${wk.days.map((s,d)=>{const date=`<div class="date"><b>${WD[d]}</b>${nice(addDays(w,d))}</div>`;
   if(!s)return`<div class="pd free">${date}<div>Ruhetag</div><div></div><div></div></div>`;
+  if(kOn(i,s)){const u=kUnit(wk,d),l=kFor(p,u,s);return`<div class="pd str">${date}<div class="kx"><h2>${title(s,w)} · ${kTitle(u,s)} · ${s.min} min</h2><div class="kcols">${[l.slice(0,Math.ceil(l.length/2)),l.slice(Math.ceil(l.length/2))].map(h=>h.length?kTable(h):'').join('')}</div></div><div class="tick"></div></div>`}
   const plain=blockerOnly(i,s);
   return`<div class="pd ${s.kind}">${date}<div><h2>${title(s,w)} · ${s.min} min</h2>${plain?'':`<ul>${describe(i,s,w).show.map(x=>`<li>${x}</li>`).join('')}</ul>`}</div><div>${plain?'':graph(s,p.level,w)}</div><div class="tick"></div></div>`}).join('')}
  ${summaryHTML(i,w)}
@@ -452,14 +576,20 @@ $('import').onclick=async()=>{
  $('import').disabled=false;
 };
 const del=async id=>{try{await api('/events/'+id,{method:'DELETE'})}catch(e){if(e.status!==404)throw e}};
+// Kraft als Kalendereintrag; keine Zeilen mit "- ", sonst liest intervals.icu sie als Intervalle
+function kraftEvent(p,wk,d,date){
+ const s=wk.days[d],u=kUnit(wk,d);
+ return{category:'WORKOUT',type:'WeightTraining',name:`Krafttraining · ${kTitle(u,s)}`,start_date_local:date+'T00:00:00',moving_time:s.min*60,
+  description:kFor(p,u,s).map(x=>`${x[0]}: ${x[1]} × ${kReps(x)}`).join('\n')};
+}
 $('send').onclick=async()=>{
  const i=S.who,w=ws(),wk=W(me(),w);$('send').disabled=true;say('Sende …');
  try{
   let n=0;
   for(let d=0;d<7;d++){
    const date=addDays(w,d),s=wk.days[d];if(date<today())continue;
-   if(!s||blockerOnly(i,s)){if(wk.sent[d]){await del(wk.sent[d]);delete wk.sent[d];save()}continue}
-   const ev={category:'WORKOUT',type:s.sport==='rad'?'Ride':'Run',name:title(s,w),start_date_local:date+'T00:00:00',description:describe(i,s,w).text,indoor:s.sport==='rad'};
+   if(!s||(blockerOnly(i,s)&&!kOn(i,s))){if(wk.sent[d]){await del(wk.sent[d]);delete wk.sent[d];save()}continue}
+   const ev=kOn(i,s)?kraftEvent(me(),wk,d,date):{category:'WORKOUT',type:s.sport==='rad'?'Ride':'Run',name:title(s,w),start_date_local:date+'T00:00:00',description:describe(i,s,w).text,indoor:s.sport==='rad'};
    let res;if(wk.sent[d])try{res=await api('/events/'+wk.sent[d],{method:'PUT',body:JSON.stringify(ev)})}catch(e){if(e.status!==404)throw e}
    if(!res)res=await api('/events',{method:'POST',body:JSON.stringify(ev)});
    wk.sent[d]=res.id;n++;save();
@@ -512,7 +642,13 @@ function verdict({weeks,now,before,wl}){
   :['Solide Basis','Eine Einheit etwas verlängern oder den Intervallen eine Wiederholung hinzufügen.'];
  return{head,rows,tip};
 }
-function showBack(acts,well){
+// Krafteinheiten zählen, wenn sie in derselben Woche liegen (egal an welchem Tag)
+function kraftDone(lw,all){
+ const planned=lw.days.filter(s=>s?.sport==='kraft').length,from=addDays(monday(),-7),to=monday();
+ const done=all.filter(a=>a.type==='WeightTraining'&&a.start_date_local>=from&&a.start_date_local<to).length;
+ return planned||done?`<br><b>${done} von ${planned}</b> geplanten Krafteinheiten in der letzten Woche erfasst.`:'';
+}
+function showBack(acts,well,all=acts){
  const data=analyse(acts,well),{weeks,now,before,wl}=data,p=me();
  const wl4=wl[wl.length-1];if(wl4){p.fit={ctl:wl4.ctl,date:today()};save()}
  const v=verdict(data);
@@ -520,7 +656,7 @@ function showBack(acts,well){
  const lw=p.weeks[addDays(monday(),-7)];
  if(lw){const planned=lw.days.map((s,d)=>({s,date:addDays(monday(),d-7)})).filter(x=>x.s&&x.s.sport!=='kraft');
   const done=planned.filter(x=>acts.some(a=>a.start_date_local.startsWith(x.date)&&(x.s.sport==='rad'?RIDE:RUN).test(a.type))).length;
-  h+=`<div class="card"><h2>Plan und Wirklichkeit</h2><b>${done} von ${planned.length}</b> geplanten Ausdauereinheiten der letzten Woche am geplanten Tag absolviert.</div>`}
+  h+=`<div class="card"><h2>Plan und Wirklichkeit</h2><b>${done} von ${planned.length}</b> geplanten Ausdauereinheiten der letzten Woche am geplanten Tag absolviert.${kraftDone(lw,all)}</div>`}
  h+=`<div class="card"><h2>Die letzten 8 Wochen</h2><table><tr><th>Woche ab</th><th>Einheiten</th><th>Stunden</th><th>Belastung</th></tr>${weeks.map(w=>`<tr><td>${nice(w.from)}</td><td>${w.n}</td><td>${w.h.toFixed(1)}</td><td>${Math.round(w.load)}</td></tr>`).join('')}</table></div>`;
  const ins=[],diff=(a,b)=>b?Math.round((a/b-1)*100):null,f=v=>v.toFixed(1).replace('.',',');
  const eff=(k,n,unit)=>{if(now[k]==null||before[k]==null)return;const d=diff(now[k],before[k]);ins.push(`<b>${n}:</b> Bei lockeren Einheiten ${Math.abs(d)<2?'ist das Verhältnis von '+unit+' zu Puls unverändert':d>0?`holst du ${d} % mehr ${unit} pro Pulsschlag heraus (gutes Zeichen)`:`liegt ${unit} pro Pulsschlag ${-d} % niedriger (Hitze, Müdigkeit oder Krankheit können das auch bewirken)`}.`)};
@@ -549,11 +685,25 @@ $('loadback').onclick=async()=>{
   const[a,w]=await Promise.all([api('/activities'+q),api('/wellness'+q)]);
   if(who!==S.who)return;
   const acts=(a||[]).filter(x=>x.type&&x.start_date_local&&x.moving_time);
-  showBack(acts,w||[]);
+  showBack(acts,w||[],a||[]);
   const hidden=(a||[]).length-acts.length;
   say(hidden?`Hinweis: ${hidden} Aktivitäten ohne Daten (zum Beispiel aus Strava importiert, die gibt intervals.icu nicht weiter). Direkt mit Garmin Connect verbinden hilft.`:'',hidden?'warn':'','rmsg');
  }catch(e){say(e.message,'bad','rmsg')}
 };
+/* ---------- Sicherung ---------- */
+$('export').onclick=()=>{
+ const data={app:'wochenplaner',version:1,state:{who:S.who,p:[0,1].map(i=>({...S.p[i],key:''}))}};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
+ a.download=`wochenplaner-sicherung-${today()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ say('Sicherung gespeichert (Ordner „Downloads“).','good','bmsg')};
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{e.stopPropagation();const f=e.target.files[0];e.target.value='';if(!f)return;
+ let d;try{d=JSON.parse(await f.text())}catch(x){d=null}
+ const ok=d?.app==='wochenplaner'&&d.state?.p?.length===2&&d.state.p.every(p=>Array.isArray(p?.avail)&&p.avail.length===7&&p.weeks);
+ if(!ok){say('Das ist keine Sicherung des Wochenplaners.','bad','bmsg');return}
+ if(!confirm('Alle Einstellungen und Pläne durch die Sicherung ersetzen?'))return;
+ S.p=[0,1].map(i=>({...blank(i),...d.state.p[i],key:S.p[i].key}));editing=null;render();say('Sicherung geladen.','good','bmsg')};
+
 const theme=t=>{document.documentElement.dataset.theme=t;$('theme').textContent=t==='dark'?'☀ Hell':'☾ Dunkel';store.set('wb.theme',t)};
 $('theme').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 theme(store.get('wb.theme','dark'));S.who=0;render();

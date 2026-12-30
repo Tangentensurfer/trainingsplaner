@@ -1,5 +1,5 @@
 // Offline-Start und Empfang geteilter Dateien
-const C='wp-v10',SHARE='wp-share',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const C='wp-v11',SHARE='wp-share',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(FILES.map(f=>c.add(f).catch(()=>{})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>/^wp-v/.test(n)&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
@@ -10,6 +10,6 @@ self.addEventListener('fetch',e=>{
    return Response.redirect('./?share=1',303)})());return}
  if(e.request.method!=='GET')return;
  // erst Netz (Updates kommen sofort an), ohne Verbindung der Zwischenspeicher
- e.respondWith(fetch(e.request).then(r=>{if(r.ok){const copy=r.clone();e.waitUntil(caches.open(C).then(c=>c.put(e.request,copy)))}return r})
+ e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{if(r.ok){const copy=r.clone();e.waitUntil(caches.open(C).then(c=>c.put(e.request,copy)))}return r})
   .catch(()=>caches.match(e.request,{ignoreSearch:true})));
 });

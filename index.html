@@ -126,6 +126,8 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .hr{display:flex;align-items:center;gap:8px;border-left:4px solid var(--sp);padding-left:8px;margin-bottom:6px;font-size:14px}.hr span{flex:1;min-width:0}.hr button{width:38px;min-width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;border:2px solid var(--mut);color:var(--mut)}.hr button[aria-pressed=true]{background:var(--good);border-color:var(--good);color:var(--on)}
 .hb{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin:8px 0}
 #cfg #ramp,#cfg #rramp{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+#res{width:min(320px,calc(100vw - 32px));background:var(--card);color:var(--fg);border:3px solid var(--good);border-radius:18px;padding:20px;text-align:center}#res.no{border-color:var(--bad)}#res::backdrop{background:#000b}
+#res .ic{width:72px;height:72px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;font-size:42px;font-weight:700;background:var(--good);color:var(--on)}#res.no .ic{background:var(--bad)}#res h2{font-size:22px}#res button{width:100%}
 #print{display:none}
 @page{size:A4;margin:11mm}
 @media print{
@@ -230,6 +232,7 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 <p class="hint">Enthält Einstellungen, Wochenpläne und geänderte Übungen aller Profile, aber keinen API-Schlüssel.</p>
 <div id="bmsg" role="status" style="margin-top:8px"></div></div></section>
 </main>
+<dialog id="res" aria-live="assertive"></dialog>
 <div id="print" aria-hidden="true"></div>
 <button id="rest" hidden></button>
 <div id="cwx" role="dialog" aria-label="Workout anpassen" hidden></div>
@@ -1234,12 +1237,19 @@ function fitnotes(text){
  return{first:dates[0],last:dates[dates.length-1],days:days.filter(x=>x>=addDays(today(),-120))};
 }
 $('fnbtn').onclick=()=>$('fnfile').click();
+// Deutliche Rückmeldung nach einem Import
+function result(ok,head,text,note){
+ const d=$('res');d.className=ok?'ok':'no';
+ d.innerHTML=`<div class="ic">${ok?'✓':'✕'}</div><h2>${head}</h2><p>${text}</p>${note?`<p class="warn">${note}</p>`:''}<form method="dialog"><button class="pri">OK</button></form>`;
+ if(!d.open)d.showModal();
+}
 function takeFitnotes(text){
  const fn=fitnotes(text);
- if(!fn){say('Das ist kein FitNotes-Export mit Krafttraining.','bad',tab==='plan'&&$('drmsg')?'drmsg':'fnmsg');return}
+ if(!fn){result(false,'Import fehlgeschlagen','Das ist kein FitNotes-Export mit Krafttraining. Es wurde nichts geändert.');return}
  fn.imported=today();me().fn=fn;render();
  const n=fn.days.filter(x=>x>=addDays(monday(),-28)&&x<monday()).length,old=fn.last<addDays(monday(),-1);
- say(`Importiert für ${pname(S.who)}: ${n} Krafttage in den letzten 4 Wochen, letzter Eintrag ${nice(fn.last)}${fn.last.slice(0,4)}.${old?' Für die Grenze zählen nur Wochen, die der Export (bis mindestens Freitag) abdeckt: bitte regelmäßig neu importieren.':''}`,old?'warn':'good','fnmsg');
+ result(true,'Import erfolgreich',`FitNotes-Daten für ${pname(S.who)} gespeichert.<br><b>${n} Krafttage</b> in den letzten 4 Wochen<br>Letzter Eintrag: <b>${nice(fn.last)}${fn.last.slice(0,4)}</b>`,old?'Der Export ist schon älter. Für die Grenze zählen nur Wochen, die er (bis mindestens Freitag) abdeckt.':'');
+ say(`Zuletzt importiert am ${nice(today())}${today().slice(0,4)}.`,'good','fnmsg');
 }
 $('fnfile').onchange=async e=>{const file=e.target.files[0];if(!file)return;const text=await file.text();e.target.value='';takeFitnotes(text)};
 // Aus FitNotes geteilte Datei: sw.js legt sie ab, hier wird sie übernommen
